@@ -229,17 +229,25 @@ See: https://github.com/nicobailon/gemini-mcp for setup instructions.
 
 Do NOT proceed with generation if the tool is unavailable.
 
-### App Store Connect Dimensions
+### Store Dimensions
 
-App Store Connect is **very strict** about image dimensions — it will reject screenshots that don't match exactly. The only accepted portrait sizes are:
+App Store Connect and Google Play are strict about image dimensions — they will reject screenshots that don't match exactly.
 
+**Apple App Store:**
 | Display | Portrait | Landscape |
 |---------|----------|-----------|
 | iPhone 6.5" | 1242 x 2688px | 2688 x 1242px |
 | iPhone 6.7" | 1290 x 2796px | 2796 x 1290px |
 | iPhone 6.9" | 1320 x 2868px | 2868 x 1320px |
 
-Default to **1290 x 2796px** (iPhone 6.7") unless the user specifies otherwise. Ask the user which size(s) they need. Up to 10 screenshots can be uploaded per display size.
+**Google Play:**
+| Display | Dimensions |
+|---------|------------|
+| Mobile | 1080 x 1920px (min), 1440 x 2560px |
+| Tablet (7") | 1200 x 1920px |
+| Tablet (10") | 1600 x 2560px |
+
+Default to **1290 x 2796px** (iPhone 6.7") unless the user specifies otherwise, or asks for Android sizes. Ask the user which size(s) they need and if they need iOS or Android frames.
 
 **IMPORTANT — Aspect ratio mismatch**: Apple's required dimensions are narrower than standard 9:16 (~0.461 ratio vs 0.5625). Nano Banana generates at preset aspect ratios, so we generate **wider than needed** at 9:16 with 4K resolution, then **crop and resize** down to exact Apple dimensions in a post-processing step (see Step 4 below). This approach avoids stretching — we remove excess width instead.
 
@@ -255,7 +263,7 @@ Each screenshot follows this exact high-converting ASO format. **Consistency acr
 - **Horizontal safe area (CRITICAL)**: All text MUST stay well within the centre ~70% of the canvas width. Leave generous horizontal margins on both sides — at least 15% padding from each edge. This is essential because the post-processing step crops the sides of the image to convert from 9:16 to Apple's narrower aspect ratio. Any text near the left or right edges WILL be cut off. Keep headlines short enough to fit comfortably within this safe zone. If a headline is too long, break it across more lines rather than extending to the edges.
 
 **Device frame**:
-- A modern iPhone device mockup (black frame, dynamic island)
+- A modern device mockup (black frame, dynamic island for iPhone, hole punch/bezels for Android)
 - The device displays the paired simulator screenshot
 - The device is **positioned high on the canvas** — it overlaps or sits just below the headline text area, NOT pushed down to the bottom
 - The bottom of the device **bleeds off the bottom edge** of the canvas — the phone is intentionally cropped, not fully visible. This creates a dynamic, modern feel.
@@ -290,7 +298,7 @@ Before generating any scaffolds, save the confirmed brand colour to the Claude C
 
 **Step 1: Create the scaffold with compose.py**
 
-The compose.py script lives in the skill directory. Run it to create the deterministic base screenshot.
+The compose.py script lives in the skill directory. Run it to create the deterministic base screenshot. Include the `--device` argument based on the user's target (`iphone` by default, `android`, or `android-tablet`).
 
 **IMPORTANT — Batch all 3 scaffolds into a single Bash call** to minimize permission prompts. Chain the commands with `&&` so the user only needs to approve once:
 
@@ -299,21 +307,24 @@ SKILL_DIR="$HOME/.claude/skills/aso-appstore-screenshots" && \
 mkdir -p screenshots/01-[benefit-slug] screenshots/02-[benefit-slug] screenshots/03-[benefit-slug] && \
 python3 "$SKILL_DIR/compose.py" \
   --bg "[HEX CODE]" --verb "[VERB 1]" --desc "[DESC 1]" \
+  --device "[DEVICE_TYPE]" \
   --screenshot [path/to/screenshot-1.png] \
   --output screenshots/01-[benefit-slug]/scaffold.png && \
 python3 "$SKILL_DIR/compose.py" \
   --bg "[HEX CODE]" --verb "[VERB 2]" --desc "[DESC 2]" \
+  --device "[DEVICE_TYPE]" \
   --screenshot [path/to/screenshot-2.png] \
   --output screenshots/02-[benefit-slug]/scaffold.png && \
 python3 "$SKILL_DIR/compose.py" \
   --bg "[HEX CODE]" --verb "[VERB 3]" --desc "[DESC 3]" \
+  --device "[DEVICE_TYPE]" \
   --screenshot [path/to/screenshot-3.png] \
   --output screenshots/03-[benefit-slug]/scaffold.png
 ```
 
-This outputs pixel-perfect 1290×2796 PNGs with:
+This outputs pixel-perfect PNGs with:
 - Bold white headline text (verb auto-sized to fit canvas width)
-- iPhone device frame (from pre-rendered template)
+- Device frame (from pre-rendered template for the chosen device)
 - Simulator screenshot composited inside the frame
 - Solid background colour
 
@@ -347,7 +358,7 @@ KEEP EXACTLY AS-IS:
 - The background colour
 
 ENHANCE AND POLISH:
-- Replace the placeholder device frame with a photorealistic iPhone 15 Pro mockup — sleek, modern, with accurate proportions, reflections, and subtle shadows. The phone should look like a real device, not a flat rectangle. Keep the same position and size as the scaffold.
+- Replace the placeholder device frame with a photorealistic device mockup matching the target platform (iPhone 15 Pro for iOS, modern Android device for Android, modern tablet for Android Tablet) — sleek, modern, with accurate proportions, reflections, and subtle shadows. The device should look real, not like a flat rectangle. Keep the same position and size as the scaffold.
 - Refine the overall visual quality to look like a professional, high-budget App Store screenshot
 - OPTIONALLY add a PRIMARY breakout element — but ONLY if there is an obvious, visually compelling UI panel on the app screen that directly relates to the benefit headline. If nothing on screen clearly reinforces the headline, skip the breakout entirely — a clean screenshot with no breakout is better than a forced one. When you DO add a breakout, it MUST be an entire UI panel or grouped section (e.g., a complete card with its title and content, a full list section, a complete dialog/sheet) — never individual small elements like a single button, icon, or colour dot. IMPORTANT: The panel must stay at the SAME vertical position and orientation as where it appears on screen — do NOT rotate or angle it. The panel must be SCALED UP significantly — rendered much larger than it appears on the phone screen — so that it extends dramatically beyond BOTH left and right edges of the device frame, clearly overlapping the phone bezel on both sides, expanding to nearly the full width of the screenshot canvas. Do NOT keep the panel at its original on-screen size with just padding added around it. The panel itself must be enlarged. It should appear to float in front of the device at this larger scale — add a soft drop shadow beneath it to create depth and sell the hovering effect. The panel must look like it came from the app — same colours, same style, same content. Do NOT invent new elements.
 [PRIMARY BREAKOUT — if a relevant panel is obvious, describe the specific UI panel visible on screen and instruct it to extend beyond both edges of the device frame with a drop shadow, e.g., "The [panel name] card/row extends beyond both left and right edges of the device frame, overlapping the phone bezel on both sides, expanding to nearly the full screenshot width. It floats in front of the device with a soft drop shadow beneath it." If no panel clearly relates to the headline, write "No breakout — the app screen speaks for itself."]
@@ -375,7 +386,7 @@ TWO REFERENCE IMAGES:
 - SECOND image: The STYLE TEMPLATE — this is an already-approved screenshot from the same set. Match its visual style EXACTLY: same device frame rendering (this is critical — the phone must look identical), same text treatment, same background style/accents, same level of polish, same overall aesthetic. This defines HOW this screenshot should look. When in doubt, copy the style template more closely rather than less.
 
 REQUIREMENTS:
-- CRITICAL: The device frame MUST match the style template EXACTLY — same photorealistic iPhone rendering, same size, same position, same shadows, same reflections, same edge treatment. Do NOT reinvent or reimagine the device frame. Reproduce it as closely as possible from the style template, only changing the screen contents.
+- CRITICAL: The device frame MUST match the style template EXACTLY — same photorealistic device rendering, same size, same position, same shadows, same reflections, same edge treatment. Do NOT reinvent or reimagine the device frame. Reproduce it as closely as possible from the style template, only changing the screen contents.
 - Match the style template's text rendering style (same font treatment, same crispness, same visual weight)
 - Match the style template's background — clean, solid brand colour. No glows, gradients, radial patterns, or light effects.
 - Use the scaffold's layout for positioning (text, device, screenshot placement)
@@ -420,6 +431,9 @@ Target dimensions per display size — adjust `TARGET_W` and `TARGET_H`:
 - iPhone 6.5": `TARGET_W=1242 TARGET_H=2688`
 - iPhone 6.7" (default): `TARGET_W=1290 TARGET_H=2796`
 - iPhone 6.9": `TARGET_W=1320 TARGET_H=2868`
+- Android Mobile: `TARGET_W=1080 TARGET_H=1920` (or `1440x2560`)
+- Android Tablet 7": `TARGET_W=1200 TARGET_H=1920`
+- Android Tablet 10": `TARGET_W=1600 TARGET_H=2560`
 
 **Step 4: Review all 3 versions with the user**
 
